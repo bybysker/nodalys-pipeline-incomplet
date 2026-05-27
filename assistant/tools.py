@@ -24,6 +24,11 @@ def _engine_from_env(env_var: str = "DB_URL"):
 
 @tool
 def query_db(query_name: str) -> str:
+    """Exécute une requête SQL prédéfinie depuis queries/ et renvoie le résultat.
+
+    Le paramètre ``query_name`` est le nom du fichier sans extension, par
+    exemple ``top_formations`` ou ``contrats_actifs``.
+    """
     sql_path = QUERIES_DIR / f"{query_name}.sql"
     if not sql_path.exists():
         return f"Requête inconnue : {query_name}. Disponibles : " + ", ".join(
@@ -33,8 +38,14 @@ def query_db(query_name: str) -> str:
     engine = _engine_from_env("DB_URL")
     with engine.connect() as conn:
         result = conn.execute(text(sql))
-        rows = result.fetchall()
-    return str(rows)
+        rows = [dict(r._mapping) for r in result.fetchall()]
+    if not rows:
+        return "Aucun résultat."
+    header = " | ".join(rows[0].keys())
+    lines = [header, "-" * len(header)]
+    for row in rows:
+        lines.append(" | ".join(str(v) for v in row.values()))
+    return "\n".join(lines)
 
 
 @tool
@@ -44,7 +55,7 @@ def query_feedbacks(note_min: int = 1, note_max: int = 5) -> str:
     Utile pour répondre à des questions comme « quels sont les retours
     négatifs des dernières sessions ? ».
     """
-    engine = _engine_from_env("DB_FEEDBACK_URL")
+    engine = _engine_from_env("DB_URL")
     with engine.connect() as conn:
         result = conn.execute(
             text(
