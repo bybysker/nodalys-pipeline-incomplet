@@ -1,0 +1,23 @@
+--- a/assistant/tools.py
++++ b/assistant/tools.py
+@@ -55,7 +55,7 @@ def query_feedbacks(note_min: int = 1, note_max: int = 5) -> str:
+     Utile pour répondre à des questions comme « quels sont les retours
+     négatifs des dernières sessions ? ».
+     """
+-    engine = _engine_from_env("DB_FEEDBACK_URL")
++    engine = _engine_from_env("DB_URL")
+     with engine.connect() as conn:
+         result = conn.execute(
+             text(
+
+--- a/assistant/agent.py
++++ b/assistant/agent.py
+@@ -36,9 +36,7 @@ def _build_llm():
+
+ def build_agent():
+     llm = _build_llm()
+-    tools = [query_db]
+-    # TODO: re-bind query_feedbacks après le refactor du module tools
+-    # tools.append(query_feedbacks)
++    tools = [query_db, query_feedbacks]
+     return create_agent(llm, tools=tools, system_prompt=SYSTEM_PROMPT)
