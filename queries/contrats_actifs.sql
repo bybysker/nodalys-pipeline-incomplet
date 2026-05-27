@@ -1,12 +1,13 @@
--- Nombre de contrats actifs par stagiaire — appelée par l'assistant
--- pour répondre à « avec qui avons-nous des contrats actifs ? ».
+-- Nombre de contrats actifs par client commanditaire.
+-- La table contrats lie un CLIENT (organisme) à une session ; on joint
+-- via contrats.client_id → clients.id.
 
 SELECT
-    s.prenom,
-    s.nom,
-    COUNT(c.id) AS nb_contrats_actifs
+    cl.raison_sociale,
+    COUNT(c.id) AS nb_contrats_actifs,
+    SUM(c.montant_ht) AS total_ht
 FROM contrats c
-JOIN stagiaires s ON c.stagiaire_id = s.id
+JOIN clients cl ON c.client_id = cl.id
 WHERE c.statut = 'actif'
-GROUP BY s.prenom, s.nom
+GROUP BY cl.raison_sociale
 ORDER BY nb_contrats_actifs DESC;
