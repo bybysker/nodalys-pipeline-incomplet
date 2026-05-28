@@ -18,6 +18,7 @@ seed:
 
 ingest:
 	uv run python -m collect.sessions
+	uv run python -m collect.contrats
 	uv run python -m collect.feedbacks
 
 chat:

@@ -9,9 +9,9 @@ Cible  : tables ``clients`` et ``sessions`` (Postgres).
 Lancement :
     uv run python -m collect.sessions
 """
-
 from __future__ import annotations
 
+import time
 from datetime import date
 
 from pydantic import BaseModel, Field
@@ -106,14 +106,14 @@ def upsert_stagiaires(session) -> int:
     base = get_api_base_url()
     inserted = 0
     cursor = None
-    
+
     while True:
         # Récupérer la page actuelle
         url = f"{base}/api/stagiaires"
         if cursor:
             url += f"?cursor={cursor}"
         payload = http_get_json(url)
-        
+
         # Insérer les stagiaires de cette page
         for item in payload["items"]:
             result = session.execute(
@@ -137,12 +137,15 @@ def upsert_stagiaires(session) -> int:
                 },
             )
             inserted += result.rowcount or 0
-        
+
         # Continuer si une prochaine page existe
         cursor = payload.get("next_cursor")
         if not cursor:
             break
-    
+
+        # Respecter le rate limit : pause avant la prochaine page
+        time.sleep(0.15)  # 150ms entre appels (API limit: 10 req/sec)
+
     log.info("collect.stagiaires.upserted", count=inserted)
     return inserted
 
@@ -160,7 +163,6 @@ def run() -> None:
         sessions=nb_sessions,
         stagiaires=nb_stagiaires,
     )
-
 
 if __name__ == "__main__":
     run()

@@ -114,13 +114,13 @@ def upsert_feedback(db_engine, feedback_payloads: list[FeedbackPayload]) -> int:
 
 
 def run() -> None:
-    log.info("collect.sessions.start")
-    sessions_payload = fetch_feedbacks()
+    log.info("collect.feedbacks.start")
+    feedbacks_payload = fetch_feedbacks()
     with db_session() as feedback_dbset:
-        nb_feedbacks = upsert_feedback(feedback_dbset, sessions_payload)
+        nb_feedbacks = upsert_feedback(feedback_dbset, feedbacks_payload)
     log.info(
         "collect.feedbacks.done",
-        nb_feedbacks
+        count=nb_feedbacks
     )
 
 
