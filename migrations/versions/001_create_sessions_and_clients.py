@@ -15,6 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Supprimer la table s'il existe de versions antérieures cassées
+    op.execute("DROP TABLE IF EXISTS clients CASCADE")
     op.create_table(
         "clients",
         sa.Column("id", sa.Integer, primary_key=True),
@@ -24,6 +26,7 @@ def upgrade() -> None:
     )
     op.create_index("ix_clients_raison_sociale", "clients", ["raison_sociale"])
 
+    op.execute("DROP TABLE IF EXISTS sessions CASCADE")
     op.create_table(
         "sessions",
         sa.Column("id", sa.Integer, primary_key=True),
