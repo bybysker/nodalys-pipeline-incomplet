@@ -13,6 +13,7 @@ import csv
 import os
 from datetime import date
 from pathlib import Path
+from typing import Optional
 
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -31,7 +32,7 @@ class FeedbackPayload(BaseModel):
     stagiaire_email: str
     date_saisie: date
     note_globale: int = Field(ge=1, le=5)
-    commentaire: str
+    commentaire: Optional[str] = None  # Nullable après purge RGPD (J+30)
     source_csv: str
 
 
@@ -102,8 +103,9 @@ def upsert_feedback(db_engine, feedback_payloads: list[FeedbackPayload]) -> int:
                 VALUES (
                     :id, :session_id, :stagiaire_email, :date_saisie, :note_globale, :commentaire, :source_csv
                 )
-                ON CONFLICT (session_id, stagiaire_email, commentaire, note_globale) DO UPDATE
+                ON CONFLICT (session_id, stagiaire_email, note_globale) DO UPDATE
                   SET date_saisie = EXCLUDED.date_saisie,
+                      commentaire = EXCLUDED.commentaire,
                       source_csv = EXCLUDED.source_csv
                 """
             ),

@@ -22,11 +22,11 @@ def upgrade() -> None:
         sa.Column("stagiaire_email", sa.String(255), nullable=False),
         sa.Column("date_saisie", sa.Date, nullable=False),
         sa.Column("note_globale", sa.Integer, nullable=False),  # 1-5
-        sa.Column("commentaire", sa.Text, nullable=False),
+        sa.Column("commentaire", sa.Text, nullable=True),  # Nullable car purgé par trigger RGPD après J+30
         sa.Column("source_csv", sa.String(255), nullable=False),
         sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
-        sa.UniqueConstraint("session_id", "stagiaire_email", "commentaire", "note_globale",
-                            name="uq_feedbacks_session_email_comment_note")
+        sa.UniqueConstraint("session_id", "stagiaire_email", "note_globale",
+                            name="uq_feedbacks_session_email_note")
     )
     op.create_index("ix_feedbacks_session_id", "feedbacks", ["session_id"])
 
