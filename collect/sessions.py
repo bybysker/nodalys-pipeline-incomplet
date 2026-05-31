@@ -9,9 +9,9 @@ Cible  : tables ``clients`` et ``sessions`` (Postgres).
 Lancement :
     uv run python -m collect.sessions
 """
-
 from __future__ import annotations
 
+import time
 from datetime import date
 
 from pydantic import BaseModel, Field
@@ -102,34 +102,50 @@ def upsert_sessions(session, sessions_payload: list[SessionPayload]) -> int:
 
 
 def upsert_stagiaires(session) -> int:
-    """Collecte des stagiaires depuis ``GET /api/stagiaires`` et upsert."""
+    """Collecte des stagiaires depuis ``GET /api/stagiaires`` (paginé) et upsert."""
     base = get_api_base_url()
-    # TODO: l'endpoint stagiaires renvoie maintenant du paginé, à passer
-    # en boucle sur next_cursor un de ces jours.
-    payload = http_get_json(f"{base}/api/stagiaires")
     inserted = 0
-    for item in payload["items"]:
-        result = session.execute(
-            text(
-                """
-                INSERT INTO stagiaires (id, session_id, prenom, nom, email)
-                VALUES (:id, :session_id, :prenom, :nom, :email)
-                ON CONFLICT (id) DO UPDATE
-                  SET session_id = EXCLUDED.session_id,
-                      prenom = EXCLUDED.prenom,
-                      nom = EXCLUDED.nom,
-                      email = EXCLUDED.email
-                """
-            ),
-            {
-                "id": item["id"],
-                "session_id": item["session_id"],
-                "prenom": item["prenom"],
-                "nom": item["nom"],
-                "email": item["email"],
-            },
-        )
-        inserted += result.rowcount or 0
+    cursor = None
+
+    while True:
+        # Récupérer la page actuelle
+        url = f"{base}/api/stagiaires"
+        if cursor:
+            url += f"?cursor={cursor}"
+        payload = http_get_json(url)
+
+        # Insérer les stagiaires de cette page
+        for item in payload["items"]:
+            result = session.execute(
+                text(
+                    """
+                    INSERT INTO stagiaires (id, session_id, prenom, nom, email)
+                    VALUES (:id, :session_id, :prenom, :nom, :email)
+                    ON CONFLICT (id) DO UPDATE
+                      SET session_id = EXCLUDED.session_id,
+                          prenom = EXCLUDED.prenom,
+                          nom = EXCLUDED.nom,
+                          email = EXCLUDED.email
+                    """
+                ),
+                {
+                    "id": item["id"],
+                    "session_id": item["session_id"],
+                    "prenom": item["prenom"],
+                    "nom": item["nom"],
+                    "email": item["email"],
+                },
+            )
+            inserted += result.rowcount or 0
+
+        # Continuer si une prochaine page existe
+        cursor = payload.get("next_cursor")
+        if not cursor:
+            break
+
+        # Respecter le rate limit : pause avant la prochaine page
+        time.sleep(0.15)  # 150ms entre appels (API limit: 10 req/sec)
+
     log.info("collect.stagiaires.upserted", count=inserted)
     return inserted
 
@@ -147,7 +163,6 @@ def run() -> None:
         sessions=nb_sessions,
         stagiaires=nb_stagiaires,
     )
-
 
 if __name__ == "__main__":
     run()

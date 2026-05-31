@@ -48,14 +48,19 @@ s'applique pleinement. Trois principes guident toutes nos collectes :
 ## Cas particulier — feedbacks anonymisés
 
 À J+180 après la fin de session, les feedbacks doivent être anonymisés :
-le champ `stagiaire_email` est remplacé par un hash SHA-256 tronqué. Un
-job d'anonymisation doit être prévu en CRON ; à date, rien n'est en
-place côté pipeline.
+le champ `stagiaire_email` est remplacé par un hash SHA-256 tronqué.
+
+**✅ IMPLÉMENTÉ** : Deux triggers PostgreSQL (`migrations/versions/006_rgpd_anonymize_trigger.py`) :
+- `trg_feedbacks_anonymize_on_insert` : anonymise à l'insertion si déjà > J+180 ou > J+30
+- `trg_sessions_anonymize_feedbacks_on_update` : anonymise en masse quand session franchit J+180
 
 Concerne aussi `commentaire` : tout commentaire libre est à tronquer ou
 purger au bout de 30 jours s'il contient des informations susceptibles
 de ré-identifier le stagiaire (mentions de manager, de prénoms tiers,
-etc.). Pas non plus de job en place.
+etc.).
+
+**✅ IMPLÉMENTÉ** : automatiquement purgé à J+30 après `date_saisie` (trigger INSERT)
+et aussi lors du passage de la session à J+180 (trigger UPDATE).
 
 ## Si tu as un doute
 

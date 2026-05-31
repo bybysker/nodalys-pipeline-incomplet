@@ -1,4 +1,4 @@
-"""Seed des tables ``contrats`` (et clients/sessions au besoin).
+"""Seed des tables clients, sessions, stagiaires et contrats.
 
 À lancer APRÈS ``make migrate`` :
     uv run python seed.py
@@ -6,44 +6,44 @@
 Le seed est idempotent : ON CONFLICT DO UPDATE sur l'id.
 """
 
-import json
-from pathlib import Path
-
 from sqlalchemy import text
 
 from collect._common import db_session, log
+from mock_api.app.seed import CLIENTS_DATA, SESSIONS_DATA, STAGIAIRES_DATA
 
 
-def seed_contrats():
-    fixture = Path(__file__).parent / "data" / "contrats.json"
-    if not fixture.exists():
-        raise FileNotFoundError(fixture)
-    contrats = json.loads(fixture.read_text(encoding="utf-8"))
+def seed_clients() -> int:
+    """Insérer tous les clients depuis mock_api.app.seed."""
     inserted = 0
     with db_session() as session:
-        for c in contrats:
+        for client in CLIENTS_DATA:
             result = session.execute(
                 text(
                     """
-                    INSERT INTO contrats (
-                        id, client_id, session_id, statut, montant_ht, date_signature
-                    )
-                    VALUES (
-                        :id, :client_id, :session_id, :statut, :montant_ht, :date_signature
-                    )
+                    INSERT INTO clients (id, siret, raison_sociale)
+                    VALUES (:id, :siret, :raison_sociale)
                     ON CONFLICT (id) DO UPDATE
-                      SET client_id = EXCLUDED.client_id,
-                          session_id = EXCLUDED.session_id,
-                          statut = EXCLUDED.statut,
-                          montant_ht = EXCLUDED.montant_ht,
-                          date_signature = EXCLUDED.date_signature
+                      SET raison_sociale = EXCLUDED.raison_sociale
                     """
                 ),
-                c,
+                {
+                    "id": client["id"],
+                    "siret": client["siret"],
+                    "raison_sociale": client["raison_sociale"],
+                },
             )
             inserted += result.rowcount or 0
-    log.info("seed.contrats.done", count=inserted)
+    log.info("seed.clients.done", count=inserted)
+    return inserted
 
 
 if __name__ == "__main__":
-    seed_contrats()
+    log.info("seed.start")
+    
+    # Insérer tous les clients (pas de dépendance)
+    nb_clients = seed_clients()
+    
+    log.info(
+        "seed.done",
+        clients=nb_clients
+    )
